@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de presupuesto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ===== [ROOT] Variables globales de diseño ===== */
+:root {
+  --papel: #edf0f5;
+  --tarjeta: #ffffff;
+  --tinta: #16213a;
+  --tinta-suave: #5b6784;
+  --linea: #d5dbe6;
+  --ingreso: #17795a;
+  --ingreso-fondo: #ddf2ea;
+  --ingreso-claro: #5fd3a6;
+  --gasto: #b3203f;
+  --gasto-fondo: #fbe3e8;
+  --gasto-claro: #ff8ca3;
+  --acento: #f2c230;
+  --radio: 10px;
+  --fuente-titulo: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --fuente-texto: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: var(--fuente-texto);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.contenedor {
+  width: min(1080px, 100% - 2rem);
+  margin-inline: auto;
+  padding-block: 1.5rem 3rem;
+}
+
+/* ===== [FLEXBOX 1] Encabezado de la página ===== */
+.encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+.encabezado h1 {
+  margin: 0;
+  font-family: var(--fuente-titulo);
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.encabezado p { margin: 0; color: var(--tinta-suave); }
+
+/* ===== Tarjeta de saldo (elemento principal) ===== */
+.saldo {
+  background: var(--tinta);
+  color: #fff;
+  border-radius: var(--radio);
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+}
+.saldo__etiqueta { margin: 0; color: #b9c2d9; font-size: 0.9rem; }
+.saldo__valor {
+  margin: 0.1rem 0 1rem;
+  font-family: var(--fuente-titulo);
+  font-size: clamp(2.5rem, 8vw, 4rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.saldo__valor.es-negativo { color: var(--gasto-claro); }
+
+.barra {
+  display: flex;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #2b3857;
+}
+.barra__resto { background: var(--ingreso-claro); transition: width 0.35s ease; }
+.barra__gasto { background: var(--gasto-claro); transition: width 0.35s ease; }
+.saldo__nota { margin: 0.6rem 0 0; color: #b9c2d9; font-size: 0.9rem; }
+
+/* ===== [GRID 1] Resumen: ingresos / gastos / movimientos ===== */
+.resumen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.dato {
+  background: var(--tarjeta);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  padding: 1rem 1.25rem;
+}
+.dato__etiqueta { margin: 0; color: var(--tinta-suave); font-size: 0.9rem; }
+.dato__valor {
+  margin: 0.15rem 0 0;
+  font-family: var(--fuente-titulo);
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.dato--ingreso .dato__valor { color: var(--ingreso); }
+.dato--gasto .dato__valor { color: var(--gasto); }
+
+/* ===== [GRID 2] Distribución principal: formulario | historial ===== */
+.principal {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .principal { grid-template-columns: 1fr; }
+}
+
+.panel {
+  background: var(--tarjeta);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  padding: 1.25rem;
+}
+.panel h2 {
+  margin: 0 0 1rem;
+  font-family: var(--fuente-titulo);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+/* ===== Formulario ===== */
+.campo { margin-bottom: 1rem; }
+.campo label, .campo legend {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+  padding: 0;
+}
+fieldset.campo { border: 0; margin-inline: 0; padding: 0; min-width: 0; }
+
+input[type="text"], input[type="number"] {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1.5px solid var(--linea);
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+}
+input[aria-invalid="true"] { border-color: var(--gasto); background: var(--gasto-fondo); }
+
+:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+
+.error {
+  margin: 0.3rem 0 0;
+  min-height: 1.2em;
+  color: var(--gasto);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+/* ===== [FLEXBOX 2] Selector de tipo (ingreso / gasto) ===== */
+.tipos { display: flex; gap: 0.5rem; }
+.tipos input { position: absolute; opacity: 0; pointer-events: none; }
+.tipos label {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+  padding: 0.55rem 0.5rem;
+  border: 1.5px solid var(--linea);
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.tipos input:checked + label.tipo--ingreso { background: var(--ingreso-fondo); border-color: var(--ingreso); color: var(--ingreso); }
+.tipos input:checked + label.tipo--gasto { background: var(--gasto-fondo); border-color: var(--gasto); color: var(--gasto); }
+.tipos input:focus-visible + label { outline: 3px solid var(--acento); outline-offset: 2px; }
+
+button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  padding: 0.6rem 1rem;
+}
+.boton-primario { width: 100%; background: var(--tinta); color: #fff; }
+.boton-primario:hover { background: #26345a; }
+.boton-texto { background: transparent; color: var(--tinta-suave); padding: 0.35rem 0.6rem; font-weight: 500; }
+.boton-texto:hover { color: var(--gasto); }
+.boton-secundario { background: #fff; border-color: var(--linea); color: var(--tinta); }
+.boton-peligro { background: var(--gasto); color: #fff; }
+
+/* ===== [FLEXBOX 3] Barra del historial: filtros + borrar ===== */
+.herramientas {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.filtros { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.filtro {
+  background: #fff;
+  border-color: var(--linea);
+  color: var(--tinta);
+  padding: 0.35rem 0.8rem;
+  font-size: 0.9rem;
+}
+.filtro[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+
+.confirmar { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+.confirmar[hidden] { display: none; }
+
+/* ===== [FLEXBOX 4] Lista de movimientos ===== */
+.lista { list-style: none; margin: 0; padding: 0; }
+.mov {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--linea);
+}
+.mov__info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mov__desc { font-weight: 600; overflow-wrap: anywhere; }
+.mov__fecha { color: var(--tinta-suave); font-size: 0.85rem; }
+.mov__monto { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mov--ingreso .mov__monto { color: var(--ingreso); }
+.mov--gasto .mov__monto { color: var(--gasto); }
+
+.vacio { padding: 1.5rem 0.5rem; color: var(--tinta-suave); text-align: center; }
+
+.aviso { min-height: 1.4em; margin: 0.6rem 0 0; font-size: 0.88rem; color: var(--tinta-suave); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<main class="contenedor">
+
+  <header class="encabezado">
+    <h1>Simulador de presupuesto</h1>
+    <p>Registra ingresos y gastos y mira cómo cambia tu saldo.</p>
+  </header>
+
+  <section class="saldo" aria-labelledby="saldo-etiqueta">
+    <p class="saldo__etiqueta" id="saldo-etiqueta">Saldo disponible</p>
+    <p class="saldo__valor" id="saldo-valor">$0.00</p>
+    <div class="barra" role="img" aria-label="Proporción de ingresos gastados" id="barra">
+      <div class="barra__gasto" id="barra-gasto" style="width:0%"></div>
+      <div class="barra__resto" id="barra-resto" style="width:0%"></div>
+    </div>
+    <p class="saldo__nota" id="saldo-nota">Agrega tu primer movimiento para empezar.</p>
+  </section>
+
+  <section class="resumen" aria-label="Resumen">
+    <div class="dato dato--ingreso">
+      <p class="dato__etiqueta">Ingresos</p>
+      <p class="dato__valor" id="total-ingresos">$0.00</p>
+    </div>
+    <div class="dato dato--gasto">
+      <p class="dato__etiqueta">Gastos</p>
+      <p class="dato__valor" id="total-gastos">$0.00</p>
+    </div>
+    <div class="dato">
+      <p class="dato__etiqueta">Movimientos</p>
+      <p class="dato__valor" id="total-movimientos">0</p>
+    </div>
+  </section>
+
+  <div class="principal">
+
+    <section class="panel" aria-labelledby="titulo-form">
+      <h2 id="titulo-form">Nuevo movimiento</h2>
+      <form id="formulario" novalidate>
+        <fieldset class="campo">
+          <legend>Tipo</legend>
+          <div class="tipos">
+            <input type="radio" name="tipo" id="tipo-ingreso" value="ingreso" checked>
+            <label for="tipo-ingreso" class="tipo--ingreso">Ingreso</label>
+            <input type="radio" name="tipo" id="tipo-gasto" value="gasto">
+            <label for="tipo-gasto" class="tipo--gasto">Gasto</label>
+          </div>
+        </fieldset>
+
+        <div class="campo">
+          <label for="descripcion">Descripción</label>
+          <input type="text" id="descripcion" maxlength="60" autocomplete="off"
+                 aria-describedby="error-descripcion" placeholder="Ej. Sueldo, renta, comida">
+          <p class="error" id="error-descripcion" aria-live="polite"></p>
+        </div>
+
+        <div class="campo">
+          <label for="monto">Monto</label>
+          <input type="number" id="monto" step="0.01" inputmode="decimal"
+                 aria-describedby="error-monto" placeholder="0.00">
+          <p class="error" id="error-monto" aria-live="polite"></p>
+        </div>
+
+        <button type="submit" class="boton-primario">Agregar movimiento</button>
+        <p class="aviso" id="aviso" role="status"></p>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="titulo-historial">
+      <h2 id="titulo-historial">Historial</h2>
+
+      <div class="herramientas">
+        <div class="filtros" role="group" aria-label="Filtrar historial">
+          <button type="button" class="filtro" data-filtro="todos" aria-pressed="true">Todos</button>
+          <button type="button" class="filtro" data-filtro="ingreso" aria-pressed="false">Ingresos</button>
+          <button type="button" class="filtro" data-filtro="gasto" aria-pressed="false">Gastos</button>
+        </div>
+
+        <div>
+          <button type="button" class="boton-texto" id="borrar-todo">Borrar historial</button>
+          <div class="confirmar" id="confirmar" hidden>
+            <span>¿Borrar todo?</span>
+            <button type="button" class="boton-peligro" id="confirmar-si">Sí, borrar</button>
+            <button type="button" class="boton-secundario" id="confirmar-no">Cancelar</button>
+          </div>
+        </div>
+      </div>
+
+      <ul class="lista" id="lista"></ul>
+    </section>
+
+  </div>
+</main>
+
+<script>
+/* ===== Configuración ===== */
+const CLAVE_STORAGE = "simulador-presupuesto:v1";
+const formatoMoneda = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
+const formatoFecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" });
+
+/* ===== Estado ===== */
+let movimientos = cargarMovimientos();
+let filtroActual = "todos";
+
+/* ===== Referencias al DOM ===== */
+const $ = (id) => document.getElementById(id);
+const formulario = $("formulario");
+const campoDescripcion = $("descripcion");
+const campoMonto = $("monto");
+
+/* ===== [LOCALSTORAGE + JSON] Leer y guardar ===== */
+function esMovimientoValido(m) {
+  return m && typeof m.id === "string" && (m.tipo === "ingreso" || m.tipo === "gasto")
+    && typeof m.descripcion === "string" && Number.isFinite(m.monto) && m.monto > 0
+    && typeof m.fecha === "string";
+}
+
+function cargarMovimientos() {
+  try {
+    const texto = localStorage.getItem(CLAVE_STORAGE);   // string o null
+    if (!texto) return [];
+    const datos = JSON.parse(texto);                      // string -> objeto
+    return Array.isArray(datos) ? datos.filter(esMovimientoValido) : [];
+  } catch (error) {
+    return [];                                            // JSON dañado o storage bloqueado
+  }
+}
+
+function guardarMovimientos() {
+  try {
+    localStorage.setItem(CLAVE_STORAGE, JSON.stringify(movimientos)); // objeto -> string
+  } catch (error) {
+    mostrarAviso("No se pudo guardar en este navegador. Los datos se perderán al cerrar.");
+  }
+}
+
+/* ===== [VALIDACIÓN SIN ALERT] Mensajes de error dentro de la página ===== */
+function mostrarError(campo, idError, mensaje) {
+  $(idError).textContent = mensaje;
+  campo.setAttribute("aria-invalid", mensaje ? "true" : "false");
+}
+
+function validarFormulario(descripcion, monto) {
+  const errores = [];
+
+  if (descripcion.length < 2) {
+    errores.push({ campo: campoDescripcion, id: "error-descripcion",
+      mensaje: "Escribe una descripción de al menos 2 letras." });
+  }
+  if (!Number.isFinite(monto) || monto <= 0) {
+    errores.push({ campo: campoMonto, id: "error-monto",
+      mensaje: "Escribe un monto mayor que 0." });
+  }
+  return errores;
+}
+
+function mostrarAviso(texto) {
+  $("aviso").textContent = texto;
+}
+
+/* ===== Eventos ===== */
+formulario.addEventListener("submit", (evento) => {
+  evento.preventDefault();
+
+  const tipo = formulario.elements["tipo"].value;
+  const descripcion = campoDescripcion.value.trim();
+  const monto = campoMonto.valueAsNumber;
+
+  // Limpia errores anteriores y valida
+  mostrarError(campoDescripcion, "error-descripcion", "");
+  mostrarError(campoMonto, "error-monto", "");
+  mostrarAviso("");
+
+  const errores = validarFormulario(descripcion, monto);
+  if (errores.length > 0) {
+    errores.forEach((e) => mostrarError(e.campo, e.id, e.mensaje));
+    errores[0].campo.focus();
+    return;
+  }
+
+  movimientos.push({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    tipo,
+    descripcion,
+    monto: Math.round(monto * 100) / 100,
+    fecha: new Date().toISOString()
+  });
+
+  guardarMovimientos();
+  formulario.reset();
+  mostrarAviso(tipo === "ingreso" ? "Ingreso agregado." : "Gasto agregado.");
+  campoDescripcion.focus();
+  render();
+});
+
+document.querySelectorAll(".filtro").forEach((boton) => {
+  boton.addEventListener("click", () => {
+    filtroActual = boton.dataset.filtro;
+    render();
+  });
+});
+
+$("lista").addEventListener("click", (evento) => {
+  const boton = evento.target.closest("[data-eliminar]");
+  if (!boton) return;
+  eliminarMovimiento(boton.dataset.eliminar);
+});
+
+$("borrar-todo").addEventListener("click", () => {
+  $("borrar-todo").hidden = true;
+  $("confirmar").hidden = false;
+  $("confirmar-no").focus();
+});
+$("confirmar-no").addEventListener("click", cerrarConfirmacion);
+$("confirmar-si").addEventListener("click", () => {
+  movimientos = [];
+  guardarMovimientos();
+  cerrarConfirmacion();
+  mostrarAviso("Historial borrado.");
+  render();
+});
+
+function cerrarConfirmacion() {
+  $("confirmar").hidden = true;
+  $("borrar-todo").hidden = false;
+  $("borrar-todo").focus();
+}
+
+/* ===== [.filter()] Eliminar un movimiento: se queda con todos menos el elegido ===== */
+function eliminarMovimiento(id) {
+  movimientos = movimientos.filter((m) => m.id !== id);
+  guardarMovimientos();
+  render();
+}
+
+/* ===== [.reduce()] Totales de ingresos y gastos en una sola pasada ===== */
+function calcularTotales(lista) {
+  return lista.reduce(
+    (acumulado, m) => {
+      acumulado[m.tipo] += m.monto;
+      return acumulado;
+    },
+    { ingreso: 0, gasto: 0 }
+  );
+}
+
+/* ===== Dibujo de la pantalla ===== */
+function escaparHtml(texto) {
+  return texto.replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function render() {
+  renderResumen();
+  renderFiltros();
+  renderHistorial();
+}
+
+function renderResumen() {
+  const totales = calcularTotales(movimientos);
+  const saldo = totales.ingreso - totales.gasto;
+
+  $("total-ingresos").textContent = formatoMoneda.format(totales.ingreso);
+  $("total-gastos").textContent = formatoMoneda.format(totales.gasto);
+  $("total-movimientos").textContent = movimientos.length;
+
+  const valorSaldo = $("saldo-valor");
+  valorSaldo.textContent = formatoMoneda.format(saldo);
+  valorSaldo.classList.toggle("es-negativo", saldo < 0);
+
+  // Barra: qué parte de los ingresos ya se gastó
+  let porcentajeGasto = 0;
+  if (totales.ingreso > 0) {
+    porcentajeGasto = Math.min(100, (totales.gasto / totales.ingreso) * 100);
+  } else if (totales.gasto > 0) {
+    porcentajeGasto = 100;
+  }
+  $("barra-gasto").style.width = porcentajeGasto + "%";
+  $("barra-resto").style.width = (totales.ingreso + totales.gasto > 0 ? 100 - porcentajeGasto : 0) + "%";
+
+  let nota = "Agrega tu primer movimiento para empezar.";
+  if (totales.ingreso > 0 || totales.gasto > 0) {
+    if (saldo < 0) {
+      nota = "Gastas " + formatoMoneda.format(Math.abs(saldo)) + " más de lo que ingresas.";
+    } else if (totales.ingreso === 0) {
+      nota = "Aún no registras ingresos.";
+    } else {
+      nota = "Has gastado el " + Math.round(porcentajeGasto) + "% de tus ingresos.";
+    }
+  }
+  $("saldo-nota").textContent = nota;
+}
+
+function renderFiltros() {
+  document.querySelectorAll(".filtro").forEach((boton) => {
+    boton.setAttribute("aria-pressed", String(boton.dataset.filtro === filtroActual));
+  });
+}
+
+function renderHistorial() {
+  // [.filter()] Selecciona qué movimientos se ven según el filtro activo
+  const visibles = movimientos
+    .filter((m) => filtroActual === "todos" || m.tipo === filtroActual)
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
+
+  if (visibles.length === 0) {
+    $("lista").innerHTML = '<li class="vacio">' +
+      (movimientos.length === 0
+        ? "Aún no hay movimientos. Registra tu primer ingreso o gasto."
+        : "No hay movimientos de este tipo.") + "</li>";
+    return;
+  }
+
+  // [.map()] Convierte cada movimiento en una fila HTML
+  $("lista").innerHTML = visibles.map((m) => {
+    const signo = m.tipo === "ingreso" ? "+" : "−";
+    const nombre = escaparHtml(m.descripcion);
+    return `
+      <li class="mov mov--${m.tipo}">
+        <div class="mov__info">
+          <span class="mov__desc">${nombre}</span>
+          <span class="mov__fecha">${formatoFecha.format(new Date(m.fecha))}</span>
+        </div>
+        <span class="mov__monto">${signo} ${formatoMoneda.format(m.monto)}</span>
+        <button type="button" class="boton-texto" data-eliminar="${m.id}"
+                aria-label="Eliminar ${nombre}">Eliminar</button>
+      </li>`;
+  }).join("");
+}
+
+/* ===== Inicio ===== */
+render();
+</script>
+</body>
+</html>
